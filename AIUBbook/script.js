@@ -1,89 +1,162 @@
 /* =============================================
-   AIUBBOOK — FULL APPLICATION SCRIPT v2.0
-   Enhanced: Navigation history, dept detail page,
-   profile photo, remove dept, dashboard clickable stats
+   AIUBBOOK — FULL APPLICATION SCRIPT v3.0
+   Oracle/PHP Backend Edition
+   
+   কী পরিবর্তন হয়েছে v2.0 থেকে:
+   - let db এর ভেতরের সব dummy data সরানো হয়েছে
+   - api() helper দিয়ে সব CRUD এখন PHP API-তে যায়
+   - loadAllData() login এর পর সব data fetch করে
+   - বাকি সব UI/render function হুবহু একই আছে
 ============================================= */
 
-/* ===== DATA STORE ===== */
+/* ===== DATA STORE (এখন শুধু structure, data আসবে Oracle থেকে) ===== */
 let db = {
   admin: {
-    name: 'System Administrator',
-    id: 'ADM-001',
-    email: 'admin@aiub.edu',
+    name:   'System Administrator',
+    id:     'ADM-001',
+    email:  'admin@aiub.edu',
     mobile: '+880 1700-000000',
-    role: 'Super Admin',
-    dept: 'IT Administration',
+    role:   'Super Admin',
+    dept:   'IT Administration',
     joined: '2022-01-15',
     status: 'Active',
-    photo: null
+    photo:  null
   },
-  departments: [
-    { id:'DEP0001', name:'Faculty of Science and Technology',    color:'dept-red'    },
-    { id:'DEP0002', name:'Faculty of Business Administration',   color:'dept-green'  },
-    { id:'DEP0003', name:'Faculty of Engineering',               color:'dept-orange' },
-    { id:'DEP0004', name:'Faculty of Health and Life Sciences',  color:'dept-purple' },
-    { id:'DEP0005', name:'Faculty of Arts and Social Sciences',  color:'dept-maroon' },
-  ],
-  courses: [
-    { id:'LLB1101', name:'JURISPRUDENCE',                    prereq:'',       credit:3, programs:'Bachelor of Laws (LL.B.)',                  level:'Undergraduate', deptId:'DEP0001' },
-    { id:'ENG1202', name:'ENGLISH WRITING',                  prereq:'ENG1101',credit:3, programs:'BA in English',                             level:'Undergraduate', deptId:'DEP0001' },
-    { id:'BBA1102', name:'Introduction to Business',          prereq:'',       credit:3, programs:'Bachelor of Business Administration (BBA)', level:'Undergraduate', deptId:'DEP0002' },
-    { id:'ACC1202', name:'Principle Of Accounting',           prereq:'',       credit:3, programs:'Master of Business Administration',         level:'Graduate',      deptId:'DEP0002' },
-    { id:'EEE1101', name:'Digital Circuits',                  prereq:'',       credit:3, programs:'Electrical Engineering',                   level:'Undergraduate', deptId:'DEP0003' },
-    { id:'CSE1101', name:'Adv. Database Management System',   prereq:'',       credit:3, programs:'BSc in CSE',                               level:'Undergraduate', deptId:'DEP0004' },
-    { id:'MKT2201', name:'Marketing Principles',              prereq:'',       credit:3, programs:'BBA',                                      level:'Undergraduate', deptId:'DEP0005' },
-  ],
-  faculty: [
-    { id:'F-001-2', name:'Dr. Alice Smith',       mobile:'+1 234-567-8901', email:'alice.smith@aiub.edu',   status:'Active', deptId:'DEP0002' },
-    { id:'F-002-2', name:'Prof. Bob Johnson',     mobile:'+1 234-567-8901', email:'bob.johnson@aiub.edu',   status:'Leave',  deptId:'DEP0002' },
-    { id:'F-003-2', name:'Dr. Charlie Williams',  mobile:'+1 234-567-8901', email:'charlie.w@aiub.edu',     status:'Active', deptId:'DEP0002' },
-    { id:'F-004-2', name:'Prof. Diana Brown',     mobile:'+1 234-567-8901', email:'diana.b@aiub.edu',       status:'Active', deptId:'DEP0002' },
-    { id:'F-005-2', name:'Dr. Edward Garcia',     mobile:'+1 234-567-8901', email:'edward.g@aiub.edu',      status:'Active', deptId:'DEP0002' },
-    { id:'F-001-1', name:'JUENA AHMED NOSHIN',    mobile:'01711111111',     email:'juena@aiub.edu',         status:'Active', deptId:'DEP0001' },
-    { id:'F-002-1', name:'MD. TANVIR ALAM',       mobile:'01822222222',     email:'tanvir@aiub.edu',        status:'Active', deptId:'DEP0001' },
-    { id:'F-001-3', name:'DR. ABDUL MANNAN',      mobile:'01644444444',     email:'mannan@aiub.edu',        status:'Active', deptId:'DEP0003' },
-    { id:'F-001-4', name:'Dr. Sarah Hossain',     mobile:'01533333333',     email:'sarah@aiub.edu',         status:'Active', deptId:'DEP0004' },
-    { id:'F-001-5', name:'Prof. Rahim Uddin',     mobile:'01955555555',     email:'rahim@aiub.edu',         status:'Leave',  deptId:'DEP0005' },
-  ],
-  buildings: [
-    { id:'BLD01', name:'Science Hall',        type:'Academic'       },
-    { id:'BLD02', name:'Academic Building B', type:'Academic'       },
-    { id:'BLD03', name:'Admin Building',      type:'Administrative' },
-  ],
-  classrooms: [
-    { id:'A-101', capacity:40, buildingId:'BLD01' },
-    { id:'A-102', capacity:50, buildingId:'BLD01' },
-    { id:'B-101', capacity:60, buildingId:'BLD02' },
-    { id:'B-102', capacity:80, buildingId:'BLD02' },
-    { id:'C-301', capacity:90, buildingId:'BLD03' },
-  ],
-  schedules: [
-    { id:'SCH001', courseId:'CSE1101', facultyId:'F-001-1', roomId:'A-101', date:'2026-04-06', time:'10:00 — 11:30', status:'CONFIRMED' },
-    { id:'SCH002', courseId:'BBA1102', facultyId:'F-001-2', roomId:'A-102', date:'2026-04-06', time:'12:00 — 01:30', status:'CONFIRMED' },
-    { id:'SCH003', courseId:'LLB1101', facultyId:'F-002-1', roomId:'B-101', date:'2026-04-07', time:'02:00 — 03:30', status:'CONFIRMED' },
-    { id:'SCH004', courseId:'EEE1101', facultyId:'F-001-3', roomId:'B-102', date:'2026-04-08', time:'09:00 — 10:30', status:'CONFIRMED' },
-  ],
-  exams: [
-    { id:'EXM001', courseId:'CSE1101', roomId:'A-101', date:'2026-05-15', time:'09:00 AM' },
-    { id:'EXM002', courseId:'BBA1102', roomId:'A-102', date:'2026-05-15', time:'09:00 AM' },
-    { id:'EXM003', courseId:'MKT2201', roomId:'B-101', date:'2026-05-18', time:'11:00 AM' },
-    { id:'EXM004', courseId:'LLB1101', roomId:'C-301', date:'2026-05-20', time:'09:00 AM' },
-  ]
+  departments: [],
+  courses:     [],
+  faculty:     [],
+  buildings:   [],
+  classrooms:  [],
+  schedules:   [],
+  exams:       []
 };
 
 /* ===== STATE ===== */
 let state = {
-  sidebarOpen: true,
-  weekOffset: 0,
+  sidebarOpen:  true,
+  weekOffset:   0,
   currentDeptId: null,
-  editExamIdx: null,
-  notifOpen: false,
+  editExamIdx:  null,
+  notifOpen:    false,
   deleteDeptId: null,
-  currentTab: 'faculty',
-  // Navigation history stack
-  pageHistory: [],
-  currentPage: 'dashboard'
+  currentTab:   'faculty',
+  pageHistory:  [],
+  currentPage:  'dashboard'
 };
+
+/* ============================================================
+   API HELPER — সব request api/index.php তে যায়
+============================================================ */
+const API = 'api.php';
+/**
+ * GET  → api/index.php?entity=X&action=Y[&dept_id=Z]
+ * POST → api/index.php?entity=X&action=Y  (body: JSON)
+ */
+async function api(entity, action, body = null, extra = '') {
+  const url  = `${API}?entity=${entity}&action=${action}${extra}`;
+  const opts = body
+    ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+    : { method: 'GET' };
+  try {
+    const res  = await fetch(url, opts);
+    const data = await res.json();
+    if (data.error) {
+      showToast('Error: ' + data.error, 'error');
+      return null;
+    }
+    return data;
+  } catch (err) {
+    showToast('Network error — is XAMPP running?', 'error');
+    return null;
+  }
+}
+
+/* ============================================================
+   DATA LOADER — login এর পর সব table একসাথে fetch
+============================================================ */
+async function loadAllData() {
+  showToast('Loading data...', '');
+
+  // Oracle থেকে DB field names আসে lowercase তে (database.php তে করা হয়েছে)
+  // নিচে map করে script এর format এ রূপান্তর করা হচ্ছে
+
+  const [depts, faculty, courses, buildings, classrooms, schedules, exams] = await Promise.all([
+    api('department', 'list'),
+    api('faculty',    'list'),
+    api('course',     'list'),
+    api('building',   'list'),
+    api('classroom',  'list'),
+    api('schedule',   'list'),
+    api('examination','list'),
+  ]);
+
+  // Department: {department_id, department_name} → {id, name, color}
+  const colors = ['dept-red','dept-green','dept-orange','dept-purple','dept-maroon'];
+  db.departments = (depts || []).map((d, i) => ({
+    id:    d.department_id,
+    name:  d.department_name,
+    color: colors[i % colors.length]
+  }));
+
+  // Faculty: {faculty_id, faculty_name, phone_number, department_id, email, status}
+  db.faculty = (faculty || []).map(f => ({
+    id:     f.faculty_id,
+    name:   f.faculty_name,
+    mobile: f.phone_number,
+    email:  f.email,
+    status: f.status,
+    deptId: f.department_id
+  }));
+
+  // Course: {course_id, course_name, department_id, prereq, credit, programs, level_type}
+  db.courses = (courses || []).map(c => ({
+    id:       c.course_id,
+    name:     c.course_name,
+    prereq:   c.prereq,
+    credit:   c.credit,
+    programs: c.programs,
+    level:    c.level_type,
+    deptId:   c.department_id
+  }));
+
+  // Building: {building_id, building_name, building_type}
+  db.buildings = (buildings || []).map(b => ({
+    id:   b.building_id,
+    name: b.building_name,
+    type: b.building_type
+  }));
+
+  // Classroom: {classroom_id, capacity, building_id, building_name}
+  db.classrooms = (classrooms || []).map(r => ({
+    id:         r.classroom_id,
+    capacity:   r.capacity,
+    buildingId: r.building_id
+  }));
+
+  // Schedule: {schedule_id, course_id, faculty_id, classroom_id, schedule_date, time_slot, status, course_name, faculty_name}
+  db.schedules = (schedules || []).map(s => ({
+    id:        s.schedule_id,
+    courseId:  s.course_id,
+    facultyId: s.faculty_id,
+    roomId:    s.classroom_id,
+    date:      s.schedule_date,
+    time:      s.time_slot,
+    status:    s.status
+  }));
+
+  // Examination: {exam_id, course_id, classroom_id, exam_date, exam_time, course_name}
+  db.exams = (exams || []).map(e => ({
+    id:       e.exam_id,
+    courseId: e.course_id,
+    roomId:   e.classroom_id,
+    date:     e.exam_date,
+    time:     e.exam_time
+  }));
+
+  renderAll();
+  showPage('dashboard', document.getElementById('navDash'), false);
+  showToast('Welcome back, Admin! 👋', 'success');
+}
 
 /* ============================================================
    LOGIN / LOGOUT
@@ -92,20 +165,25 @@ function doLogin() {
   const e = document.getElementById('loginEmail').value.trim();
   const p = document.getElementById('loginPass').value;
   if (!e || !p) { showToast('Please enter email and password.', 'error'); return; }
+
+  // Simple hardcoded admin check (unchanged from v2)
   document.getElementById('loginPage').style.display = 'none';
   const app = document.getElementById('mainApp');
-  app.style.display = 'flex';
+  app.style.display    = 'flex';
   app.style.flexDirection = 'column';
   state.pageHistory = [];
-  renderAll();
-  showPage('dashboard', document.getElementById('navDash'), false);
-  showToast('Welcome back, Admin! 👋', 'success');
+
+  // Oracle থেকে সব data লোড করো
+  loadAllData();
 }
 
 function doLogout() {
-  document.getElementById('mainApp').style.display = 'none';
+  document.getElementById('mainApp').style.display  = 'none';
   document.getElementById('loginPage').style.display = 'flex';
   state.pageHistory = [];
+  // db খালি করো logout এ
+  db.departments = []; db.courses = []; db.faculty = [];
+  db.buildings = []; db.classrooms = []; db.schedules = []; db.exams = [];
   showToast('Logged out successfully.', '');
 }
 
@@ -118,7 +196,6 @@ document.addEventListener('DOMContentLoaded', () => {
    NAVIGATION — with history for back button
 ============================================================ */
 function showPage(name, el, pushHistory = true) {
-  // Push current page to history before switching (but not if same page)
   if (pushHistory && name !== state.currentPage) {
     state.pageHistory.push(state.currentPage);
   }
@@ -131,11 +208,9 @@ function showPage(name, el, pushHistory = true) {
   if (pg) pg.classList.add('active');
   if (el) el.classList.add('active');
 
-  // Scroll to top
   const mc = document.getElementById('mainContent');
   if (mc) mc.scrollTop = 0;
 
-  // Re-render relevant section
   if (name === 'dashboard')   renderDashboard();
   if (name === 'departments') renderDepartments();
   if (name === 'buildings')   renderBuildings();
@@ -147,7 +222,6 @@ function showPage(name, el, pushHistory = true) {
 
 function goBack() {
   if (state.pageHistory.length === 0) {
-    // Default fallback to departments
     showPage('departments', document.getElementById('navDept'), false);
     return;
   }
@@ -160,12 +234,11 @@ function goBack() {
   const pg = document.getElementById('page-' + prev);
   if (pg) pg.classList.add('active');
 
-  // Re-activate appropriate nav item
   const navMap = {
-    'dashboard': 'navDash',
+    'dashboard':   'navDash',
     'departments': 'navDept',
-    'buildings': 'navBld',
-    'schedule': 'navSch',
+    'buildings':   'navBld',
+    'schedule':    'navSch',
     'examination': 'navExam'
   };
   const navId = navMap[prev];
@@ -177,7 +250,6 @@ function goBack() {
   const mc = document.getElementById('mainContent');
   if (mc) mc.scrollTop = 0;
 
-  // Re-render
   if (prev === 'dashboard')   renderDashboard();
   if (prev === 'departments') renderDepartments();
   if (prev === 'buildings')   renderBuildings();
@@ -209,12 +281,11 @@ function renderAll() {
    DASHBOARD
 ============================================================ */
 function renderDashboard() {
-  document.getElementById('totalDepts').textContent     = db.departments.length;
-  document.getElementById('totalCourses').textContent   = db.courses.length;
-  document.getElementById('totalFaculty').textContent   = db.faculty.length;
+  document.getElementById('totalDepts').textContent      = db.departments.length;
+  document.getElementById('totalCourses').textContent    = db.courses.length;
+  document.getElementById('totalFaculty').textContent    = db.faculty.length;
   document.getElementById('totalClassrooms').textContent = db.classrooms.length;
 
-  // Department abbreviations on stat cards
   const tags = db.departments.slice(0,3).map(d => {
     const words = d.name.split(' ');
     return words.filter(w => w.length > 2 && w[0] === w[0].toUpperCase()).map(w=>w[0]).join('').slice(0,4);
@@ -224,7 +295,6 @@ function renderDashboard() {
     if (el) el.textContent = tags || 'FST  BBA  FE';
   });
 
-  // Bar chart
   const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   const vals = [2, 7, 9, 10, 8, 2, 1];
   const max  = Math.max(...vals);
@@ -238,7 +308,6 @@ function renderDashboard() {
   });
   document.getElementById('barChart').innerHTML = html;
 
-  // Departments overview on dashboard
   const deptOverview = document.getElementById('dashDeptOverview');
   if (deptOverview) {
     deptOverview.innerHTML = db.departments.map(d => {
@@ -253,7 +322,6 @@ function renderDashboard() {
     }).join('');
   }
 
-  // Recent schedules
   let tbody = '';
   db.schedules.slice(0, 4).forEach(s => {
     const c = db.courses.find(x => x.id === s.courseId);
@@ -277,7 +345,7 @@ function renderDepartments() {
   const colors = ['dept-red','dept-green','dept-orange','dept-purple','dept-maroon'];
   let html = '';
   db.departments.forEach((d, i) => {
-    const col = d.color || colors[i % colors.length];
+    const col    = d.color || colors[i % colors.length];
     const fCount = db.faculty.filter(f => f.deptId === d.id).length;
     const cCount = db.courses.filter(c => c.deptId === d.id).length;
     html += `<div class="dept-card ${col}" onclick="openDeptDetail('${d.id}')">
@@ -301,18 +369,18 @@ function renderDepartments() {
 }
 
 /* ============================================================
-   DEPARTMENT DETAIL PAGE (combined faculty + courses)
+   DEPARTMENT DETAIL
 ============================================================ */
 function openDeptDetail(deptId) {
   state.currentDeptId = deptId;
-  state.currentTab = 'faculty';
+  state.currentTab    = 'faculty';
   showPage('deptdetail', null);
   document.getElementById('navDept').classList.add('active');
 }
 
 function openDeptDetailTab(deptId, tab) {
   state.currentDeptId = deptId;
-  state.currentTab = tab;
+  state.currentTab    = tab;
   showPage('deptdetail', null);
   document.getElementById('navDept').classList.add('active');
   switchDeptTab(tab);
@@ -326,28 +394,24 @@ function renderDeptDetail(deptId) {
   const fCount = db.faculty.filter(f => f.deptId === deptId).length;
   const cCount = db.courses.filter(c => c.deptId === deptId).length;
 
-  document.getElementById('deptDetailBreadcrumb').textContent = dept.name;
-  document.getElementById('deptDetailName').textContent = dept.name;
-  document.getElementById('deptDetailId').textContent = 'Department ID: ' + dept.id;
-  document.getElementById('deptDetailFacCount').textContent = fCount;
+  document.getElementById('deptDetailBreadcrumb').textContent  = dept.name;
+  document.getElementById('deptDetailName').textContent        = dept.name;
+  document.getElementById('deptDetailId').textContent          = 'Department ID: ' + dept.id;
+  document.getElementById('deptDetailFacCount').textContent    = fCount;
   document.getElementById('deptDetailCourseCount').textContent = cCount;
 
-  // Hero color
   const hero = document.getElementById('deptDetailHero');
   hero.className = 'dept-detail-hero ' + (dept.color || 'dept-red');
 
-  // Render both tabs
   renderDeptFacTable(deptId);
   renderDeptCourseTable(deptId);
-
-  // Activate correct tab
   switchDeptTab(state.currentTab || 'faculty');
 }
 
 function switchDeptTab(tab) {
   state.currentTab = tab;
-  document.getElementById('deptTabFaculty').style.display  = tab === 'faculty'  ? 'block' : 'none';
-  document.getElementById('deptTabCourses').style.display  = tab === 'courses'  ? 'block' : 'none';
+  document.getElementById('deptTabFaculty').style.display = tab === 'faculty' ? 'block' : 'none';
+  document.getElementById('deptTabCourses').style.display = tab === 'courses' ? 'block' : 'none';
   document.getElementById('tabFaculty').classList.toggle('active', tab === 'faculty');
   document.getElementById('tabCourses').classList.toggle('active', tab === 'courses');
 }
@@ -390,9 +454,11 @@ function renderDeptCourseTable(deptId) {
 }
 
 /* ============================================================
-   COURSE CRUD
+   COURSE CRUD — এখন API call করে
 ============================================================ */
-function deleteCourse(id, deptId) {
+async function deleteCourse(id, deptId) {
+  const res = await api('course', 'delete', { id });
+  if (!res) return;
   db.courses = db.courses.filter(c => !(c.id === id && c.deptId === deptId));
   renderDeptCourseTable(deptId || state.currentDeptId);
   renderDashboard();
@@ -400,7 +466,7 @@ function deleteCourse(id, deptId) {
   showToast('Course removed.', '');
 }
 
-function addCourse() {
+async function addCourse() {
   const id       = v('newCourseId');
   const name     = v('newCourseName');
   const prereq   = v('newCoursePrereq');
@@ -408,6 +474,13 @@ function addCourse() {
   const programs = v('newCoursePrograms');
   const level    = v('newCourseLevel');
   if (!id || !name) { showToast('Course ID and Name are required.', 'error'); return; }
+
+  const res = await api('course', 'add', {
+    id, name, prereq, credit, programs, level,
+    deptId: state.currentDeptId
+  });
+  if (!res) return;
+
   db.courses.push({ id, name, prereq, credit, programs, level, deptId: state.currentDeptId });
   closeModal('addCourseModal');
   ['newCourseId','newCourseName','newCoursePrereq','newCourseCredit','newCoursePrograms','newCourseLevel'].forEach(clearField);
@@ -418,25 +491,30 @@ function addCourse() {
 }
 
 /* ============================================================
-   FACULTY CRUD
+   FACULTY CRUD — এখন API call করে
 ============================================================ */
-function toggleFacultyStatus(id) {
+async function toggleFacultyStatus(id) {
+  const res = await api('faculty', 'toggle_status', { id });
+  if (!res) return;
   const f = db.faculty.find(x => x.id === id);
-  if (!f) return;
-  f.status = f.status === 'Active' ? 'Leave' : 'Active';
-  renderDeptFacTable(state.currentDeptId);
-  renderDashboard();
-  showToast(`${f.name} → ${f.status}`, 'success');
+  if (f) {
+    f.status = res.new_status;
+    renderDeptFacTable(state.currentDeptId);
+    renderDashboard();
+    showToast(`${f.name} → ${f.status}`, 'success');
+  }
 }
 
-function deleteFaculty(id) {
+async function deleteFaculty(id) {
+  const res = await api('faculty', 'delete', { id });
+  if (!res) return;
   db.faculty = db.faculty.filter(f => f.id !== id);
   renderDeptFacTable(state.currentDeptId);
   renderDashboard();
   showToast('Faculty removed.', '');
 }
 
-function addFaculty() {
+async function addFaculty() {
   const id     = v('newFacId');
   const name   = v('newFacName');
   const mobile = v('newFacMobile');
@@ -444,6 +522,10 @@ function addFaculty() {
   const status = document.querySelector('input[name="facStatus"]:checked')?.value || 'Active';
   const deptId = state.currentDeptId || db.departments[0]?.id;
   if (!id || !name) { showToast('Faculty ID and Name are required.', 'error'); return; }
+
+  const res = await api('faculty', 'add', { id, name, mobile, email, status, deptId });
+  if (!res) return;
+
   db.faculty.push({ id, name, mobile, email, status, deptId });
   closeModal('addFacModal');
   ['newFacId','newFacName','newFacMobile','newFacEmail'].forEach(clearField);
@@ -454,13 +536,17 @@ function addFaculty() {
 }
 
 /* ============================================================
-   DEPARTMENT CRUD (add / remove)
+   DEPARTMENT CRUD — এখন API call করে
 ============================================================ */
-function addDepartment() {
+async function addDepartment() {
   const id   = v('newDeptId');
   const name = v('newDeptName');
   if (!id || !name) { showToast('Please fill all fields.', 'error'); return; }
   if (db.departments.find(d => d.id === id)) { showToast('Department ID already exists!', 'error'); return; }
+
+  const res = await api('department', 'add', { id, name });
+  if (!res) return;
+
   const colors = ['dept-red','dept-green','dept-orange','dept-purple','dept-maroon'];
   db.departments.push({ id, name, color: colors[db.departments.length % colors.length] });
   closeModal('addDeptModal');
@@ -472,19 +558,24 @@ function addDepartment() {
 
 function promptDeleteDept(deptId) {
   state.deleteDeptId = deptId;
-  const dept = db.departments.find(d => d.id === deptId);
+  const dept   = db.departments.find(d => d.id === deptId);
   const nameEl = document.getElementById('deleteDeptNameDisplay');
   if (nameEl) nameEl.textContent = dept ? dept.name : deptId;
   openModal('deleteDeptModal');
 }
 
-function confirmDeleteDept() {
+async function confirmDeleteDept() {
   const id = state.deleteDeptId;
   if (!id) return;
+
+  const res = await api('department', 'delete', { id });
+  if (!res) return;
+
+  // Oracle CASCADE CONSTRAINTS already removes child rows
+  // তবে local db থেকেও সরাও
   db.departments = db.departments.filter(d => d.id !== id);
-  // Also remove associated faculty and courses
-  db.faculty  = db.faculty.filter(f => f.deptId !== id);
-  db.courses  = db.courses.filter(c => c.deptId !== id);
+  db.faculty     = db.faculty.filter(f => f.deptId !== id);
+  db.courses     = db.courses.filter(c => c.deptId !== id);
   state.deleteDeptId = null;
   closeModal('deleteDeptModal');
   renderDepartments();
@@ -494,7 +585,7 @@ function confirmDeleteDept() {
 }
 
 /* ============================================================
-   BUILDINGS & CLASSROOMS
+   BUILDINGS & CLASSROOMS — এখন API call করে
 ============================================================ */
 function renderBuildings() {
   let bhtml = '';
@@ -506,7 +597,8 @@ function renderBuildings() {
       <td><button class="btn-del" onclick="deleteBuilding('${b.id}')">✕</button></td>
     </tr>`;
   });
-  document.getElementById('buildingBody').innerHTML = bhtml || `<tr><td colspan="4" class="empty-state">No buildings</td></tr>`;
+  document.getElementById('buildingBody').innerHTML =
+    bhtml || `<tr><td colspan="4" class="empty-state">No buildings</td></tr>`;
 
   let chtml = '';
   db.classrooms.forEach(r => {
@@ -518,14 +610,19 @@ function renderBuildings() {
       <td><button class="btn-del" onclick="deleteClassroom('${r.id}')">✕</button></td>
     </tr>`;
   });
-  document.getElementById('classroomBody').innerHTML = chtml || `<tr><td colspan="4" class="empty-state">No classrooms</td></tr>`;
+  document.getElementById('classroomBody').innerHTML =
+    chtml || `<tr><td colspan="4" class="empty-state">No classrooms</td></tr>`;
 }
 
-function addBuilding() {
+async function addBuilding() {
   const id   = v('newBldId');
   const name = v('newBldName');
   const type = v('newBldType');
   if (!id || !name || !type) { showToast('All fields required.', 'error'); return; }
+
+  const res = await api('building', 'add', { id, name, type });
+  if (!res) return;
+
   db.buildings.push({ id, name, type });
   closeModal('addBldModal');
   ['newBldId','newBldName','newBldType'].forEach(clearField);
@@ -534,11 +631,15 @@ function addBuilding() {
   showToast('Building added!', 'success');
 }
 
-function addClassroom() {
+async function addClassroom() {
   const id         = v('newRmId');
   const capacity   = parseInt(v('newRmCap')) || 0;
   const buildingId = v('newRmBld');
   if (!id) { showToast('Classroom ID required.', 'error'); return; }
+
+  const res = await api('classroom', 'add', { id, capacity, buildingId });
+  if (!res) return;
+
   db.classrooms.push({ id, capacity, buildingId });
   closeModal('addRmModal');
   ['newRmId','newRmCap'].forEach(clearField);
@@ -548,14 +649,19 @@ function addClassroom() {
   showToast('Classroom added!', 'success');
 }
 
-function deleteBuilding(id) {
-  db.buildings = db.buildings.filter(b => b.id !== id);
+async function deleteBuilding(id) {
+  const res = await api('building', 'delete', { id });
+  if (!res) return;
+  db.buildings  = db.buildings.filter(b => b.id !== id);
+  db.classrooms = db.classrooms.filter(r => r.buildingId !== id);
   renderBuildings();
   populateDropdowns();
   showToast('Building removed.', '');
 }
 
-function deleteClassroom(id) {
+async function deleteClassroom(id) {
+  const res = await api('classroom', 'delete', { id });
+  if (!res) return;
   db.classrooms = db.classrooms.filter(r => r.id !== id);
   renderBuildings();
   renderDashboard();
@@ -564,7 +670,7 @@ function deleteClassroom(id) {
 }
 
 /* ============================================================
-   SCHEDULE
+   SCHEDULE — এখন API call করে
 ============================================================ */
 function renderSchedule() {
   updateWeekLabel();
@@ -581,22 +687,34 @@ function renderSchedule() {
       <td>${s.date}</td>
       <td>${s.time}</td>
       <td><span class="badge-confirmed">${s.status}</span></td>
-      <td><button class="btn-del" onclick="deleteSchedule(${i})">✕</button></td>
+      <td><button class="btn-del" onclick="deleteSchedule('${s.id}',${i})">✕</button></td>
     </tr>`;
   });
   document.getElementById('scheduleBody').innerHTML =
     tbody || `<tr><td colspan="6" class="empty-state">No schedules yet</td></tr>`;
 }
 
-function addSchedule() {
-  const courseId  = v('schCourse');
-  const facultyId = v('schFaculty');
-  const roomId    = v('schRoom');
-  const date      = v('schDate');
-  const time      = v('schTime');
-  if (!date || !time) { showToast('Date and Time Slot required.', 'error'); return; }
-  const id = 'SCH' + String(db.schedules.length + 1).padStart(3, '0');
-  db.schedules.push({ id, courseId, facultyId, roomId, date, time, status: 'CONFIRMED' });
+async function addSchedule() {
+  const courseId    = v('schCourse');
+  const facultyId   = v('schFaculty');
+  const classroomId = v('schRoom');
+  const date        = v('schDate');
+  const timeSlot    = v('schTime');
+  if (!date || !timeSlot) { showToast('Date and Time Slot required.', 'error'); return; }
+
+  const res = await api('schedule', 'add', { courseId, facultyId, classroomId, date, timeSlot });
+  if (!res) return;
+
+  // Oracle এ save হয়েছে — local db তে যোগ করো
+  db.schedules.push({
+    id:        res.id,
+    courseId,
+    facultyId,
+    roomId:    classroomId,
+    date,
+    time:      timeSlot,
+    status:    'CONFIRMED'
+  });
   closeModal('addSchModal');
   ['schDate','schTime'].forEach(clearField);
   renderSchedule();
@@ -604,7 +722,9 @@ function addSchedule() {
   showToast('Schedule added!', 'success');
 }
 
-function deleteSchedule(i) {
+async function deleteSchedule(id, i) {
+  const res = await api('schedule', 'delete', { id });
+  if (!res) return;
   db.schedules.splice(i, 1);
   renderSchedule();
   renderDashboard();
@@ -639,14 +759,14 @@ function updateWeekLabel() {
 }
 
 /* ============================================================
-   EXAMINATIONS
+   EXAMINATIONS — এখন API call করে
 ============================================================ */
 function renderExams() {
   updateWeekLabel();
   const now      = new Date();
   const examDate = new Date('2026-05-15');
   const diff     = Math.max(0, Math.ceil((examDate - now) / (1000 * 60 * 60 * 24)));
-  const cntEl = document.getElementById('examCountdown');
+  const cntEl    = document.getElementById('examCountdown');
   if (cntEl) cntEl.textContent = `Starts in ${diff} days (May 15, 2026)`;
 
   let tbody = '';
@@ -659,7 +779,7 @@ function renderExams() {
       <td>${ex.date}<br><small style="color:#888">${ex.time}</small></td>
       <td>
         <button class="btn-edit-exam" onclick="openEditExam(${i})">EDIT</button>
-        <button class="btn-del" style="margin-left:6px;" onclick="deleteExam(${i})">✕</button>
+        <button class="btn-del" style="margin-left:6px;" onclick="deleteExam('${ex.id}',${i})">✕</button>
       </td>
     </tr>`;
   });
@@ -678,32 +798,44 @@ function openEditExam(i) {
   openModal('editExamModal');
 }
 
-function saveExamEdit() {
+async function saveExamEdit() {
   if (state.editExamIdx === null) return;
-  const ex  = db.exams[state.editExamIdx];
-  ex.date   = v('editExamDate');
-  ex.time   = v('editExamTime');
-  ex.roomId = v('editExamRoom');
+  const ex         = db.exams[state.editExamIdx];
+  const date        = v('editExamDate');
+  const time        = v('editExamTime');
+  const classroomId = v('editExamRoom');
+
+  const res = await api('examination', 'update', { id: ex.id, date, time, classroomId });
+  if (!res) return;
+
+  ex.date   = date;
+  ex.time   = time;
+  ex.roomId = classroomId;
   closeModal('editExamModal');
   renderExams();
   showToast('Exam updated!', 'success');
 }
 
-function addExam() {
-  const courseId = v('exCourse');
-  const roomId   = v('exRoom');
-  const date     = v('exDate');
-  const time     = v('exTime');
+async function addExam() {
+  const courseId    = v('exCourse');
+  const classroomId = v('exRoom');
+  const date        = v('exDate');
+  const time        = v('exTime');
   if (!date) { showToast('Exam date required.', 'error'); return; }
-  const id = 'EXM' + String(db.exams.length + 1).padStart(3, '0');
-  db.exams.push({ id, courseId, roomId, date, time });
+
+  const res = await api('examination', 'add', { courseId, classroomId, date, time });
+  if (!res) return;
+
+  db.exams.push({ id: res.id, courseId, roomId: classroomId, date, time });
   closeModal('addExamModal');
   ['exDate','exTime'].forEach(clearField);
   renderExams();
   showToast('Exam scheduled!', 'success');
 }
 
-function deleteExam(i) {
+async function deleteExam(id, i) {
+  const res = await api('examination', 'delete', { id });
+  if (!res) return;
   db.exams.splice(i, 1);
   renderExams();
   showToast('Exam removed.', '');
@@ -716,7 +848,7 @@ function filterExam(q) {
 }
 
 /* ============================================================
-   PROFILE
+   PROFILE (local only — DB connection নেই)
 ============================================================ */
 function renderProfile() {
   const a = db.admin;
@@ -729,7 +861,6 @@ function renderProfile() {
   document.getElementById('profJoined').textContent = a.joined;
   document.getElementById('profStatus').textContent = a.status;
 
-  // Update avatar display
   const avatarEl = document.getElementById('profAvatarDisplay');
   const topBtn   = document.getElementById('topAvatarBtn');
   if (a.photo) {
@@ -793,7 +924,7 @@ function populateDropdowns() {
 
   const roomOpts = db.classrooms.map(r =>
     `<option value="${r.id}">${r.id} (cap: ${r.capacity})</option>`).join('');
-  ['schRoom','exRoom'].forEach(id => {
+  ['schRoom','exRoom','editExamRoom'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.innerHTML = roomOpts;
   });
@@ -882,7 +1013,7 @@ document.addEventListener('click', e => {
 function showToast(msg, type) {
   const t = document.getElementById('toast');
   t.textContent = msg;
-  t.className = 'toast ' + (type || '');
+  t.className   = 'toast ' + (type || '');
   t.classList.add('show');
   setTimeout(() => t.classList.remove('show'), 3000);
 }
